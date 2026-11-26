@@ -29,6 +29,9 @@ namespace StickyPeerSort.Tests
             fast.keyFlightDuration = fast.lockOpenDuration = fast.specialRevealDuration = .001f;
             fast.stickDuration = .001f;
             fast.backingPaper = false; // Most fixtures isolate move sequencing; dedicated paper tests enable it.
+            // Fixtures use every booster from level 1; the gradual unlock has its own test below.
+            fast.boosterUnlockLevels = new int[0];
+            var stock = controller.Save.Data; stock.undo = stock.hint = stock.extraSlot = stock.shuffle = 10;
             Assert.AreEqual(GameplayState.Playing, controller.Session.State);
         }
         [UnityTearDown] public IEnumerator Cleanup()
@@ -735,6 +738,44 @@ namespace StickyPeerSort.Tests
             var card = controller.ui.categoryViews[2]; Assert.AreEqual(8, card.stickers[0]);
             Assert.AreSame(texture, card.targets[0].sprite.texture); Assert.IsTrue(card.targets[0].preserveAspect);
             Assert.IsFalse(controller.ui.waitingViews.ContainsKey(8));
+        }
+        static string Caption(UnityEngine.UI.Button button) { return button.transform.Find("Label").GetComponent<TMPro.TextMeshProUGUI>().text; }
+        [UnityTest] public IEnumerator BoostersUnlockOneByOneWithAPopupAndAGift()
+        {
+            fast.boosterUnlockLevels = new[] { 4, 6, 9, 12 }; fast.boosterUnlockGifts = new[] { 3, 3, 2, 2 };
+            var data = controller.Save.Data; data.undo = data.hint = data.extraSlot = data.shuffle = 0; data.boostersIntroduced = 0;
+            controller.LoadLevel(2); yield return null;
+            Assert.IsFalse(controller.ui.HasModal); Assert.IsFalse(controller.ui.undo.interactable);
+            Assert.AreEqual("LV 4", Caption(controller.ui.undo)); Assert.AreEqual("LV 12", Caption(controller.ui.shuffle));
+            controller.LoadLevel(3); yield return null;   // level 4: Undo opens
+            Assert.IsTrue(controller.ui.HasModal); StringAssert.Contains("NEW BOOSTER: UNDO", controller.ui.modalTitle.text);
+            Assert.IsFalse(controller.ui.secondary.gameObject.activeSelf, "The introduction has a single button.");
+            Assert.AreEqual(3, data.undo); Assert.AreEqual(0, data.hint);
+            controller.ui.primary.onClick.Invoke(); yield return null;
+            Assert.IsFalse(controller.ui.HasModal); Assert.AreEqual("UNDO", Caption(controller.ui.undo)); Assert.AreEqual("LV 6", Caption(controller.ui.hint));
+            Assert.IsFalse(controller.ui.hint.interactable);
+            controller.Hint(); Assert.AreEqual(0, data.hint, "A locked booster cannot be used.");
+            controller.LoadLevel(3); yield return null;
+            Assert.IsFalse(controller.ui.HasModal, "Each booster is introduced once."); Assert.AreEqual(3, data.undo);
+            controller.LoadLevel(12); yield return null;   // level 13 on a save that skipped the others: one popup each
+            for (int i = 0; i < 3; i++) { Assert.IsTrue(controller.ui.HasModal); controller.ui.primary.onClick.Invoke(); yield return null; }
+            Assert.IsFalse(controller.ui.HasModal); Assert.AreEqual(15, data.boostersIntroduced);
+            Assert.AreEqual(3, data.hint); Assert.AreEqual(2, data.extraSlot); Assert.AreEqual(2, data.shuffle);
+            Assert.IsTrue(controller.ui.shuffle.interactable); Assert.AreEqual("MIX", Caption(controller.ui.shuffle));
+        }
+        [UnityTest] public IEnumerator IdleDragGuideRepeatsOnLevelOneAndShowsBeforeTheFirstPeelLater()
+        {
+            fast.tutorialsEnabled = true; fast.idleGuideDelayLevelOne = .6f; fast.idleGuideDelayLater = .8f; fast.dragGuideDuration = 1f;
+            controller.Save.Data.completedTutorials = 127;   // lessons done: only the idle guide is left
+            var tips = controller.GetComponent<GameTipsGuide>();
+            controller.LoadLevel(0); yield return null;
+            yield return new WaitForSecondsRealtime(.3f); Assert.IsFalse(tips.DragGuideVisible);
+            yield return new WaitForSecondsRealtime(.6f); Assert.IsTrue(tips.DragGuideVisible, "Level 1: the hand shows after the idle delay.");
+            yield return new WaitForSecondsRealtime(1f); Assert.IsFalse(tips.DragGuideVisible);
+            yield return new WaitForSecondsRealtime(.8f); Assert.IsTrue(tips.DragGuideVisible, "Level 1: the hand repeats while the player stays idle.");
+            controller.LoadLevel(1); yield return null;
+            yield return new WaitForSecondsRealtime(.4f); Assert.IsFalse(tips.DragGuideVisible);
+            yield return new WaitForSecondsRealtime(.7f); Assert.IsTrue(tips.DragGuideVisible, "Later levels: the hand shows before the first peel.");
         }
     }
 }

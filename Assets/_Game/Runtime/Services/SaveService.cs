@@ -8,6 +8,7 @@ namespace StickyPeerSort
         public int undo = 10, hint = 10, extraSlot = 10, shuffle = 10;
         public int completedTutorials;
         public int currentLevel = 1;   // displayed level number to resume (keeps counting past 15)
+        public int boostersIntroduced;   // bit per booster (BoosterUnlocks order) whose unlock popup and gift were given
     }
     public sealed class SaveService : IProgressStore
     {

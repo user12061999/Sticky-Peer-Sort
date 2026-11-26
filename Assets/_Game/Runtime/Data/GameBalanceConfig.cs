@@ -55,5 +55,14 @@ namespace StickyPeerSort
         [Header("Recurring drag guide")]
         [Min(0)] public float dragGuideDelay = .45f;
         [Min(.5f)] public float dragGuideDuration = 2.6f;
+        [Header("Idle drag guide (partner 24/11): hand shows again when no peel has started for this long; taps do not reset it")]
+        [Tooltip("Level 1: repeats for the whole level, every time the player stays this long without starting a peel.")]
+        [Min(1)] public float idleGuideDelayLevelOne = 5;
+        [Tooltip("Later levels: once, if no peel has started this long after the level opens.")]
+        [Min(1)] public float idleGuideDelayLater = 8;
+        [Header("Booster unlocks (order: Undo, Hint, + Slot, Mix). 0 = open from level 1")]
+        public int[] boosterUnlockLevels = { 0, 0, 0, 0 };
+        [Tooltip("Free uses granted once when the booster unlocks.")]
+        public int[] boosterUnlockGifts = { 3, 3, 2, 2 };
     }
 }

@@ -11,6 +11,10 @@ namespace StickyPeerSort
     //   sticker whose sheet is not shown yet.
     // - Recurring drag guide: every level until its first successful peel, a standalone tap on an available sticker shows the
     //   hand + trail at that sticker's edge after a short delay; any drag start hides it or cancels the pending one.
+    // - Idle drag guide (partner 24/11): level 1 shows the hand again every time the player goes idleGuideDelayLevelOne
+    //   seconds without starting a peel; later levels show it once if no peel has started idleGuideDelayLater seconds in.
+    //   Only a drag start resets the timer (taps do not); popups, lessons, animations and other hands pause it.
+    // - Booster unlock: after the introduction popup closes, a hand taps on the new booster button for a moment.
     public sealed class GameTipsGuide : MonoBehaviour
     {
         GameController controller;
@@ -20,6 +24,8 @@ namespace StickyPeerSort
         GameSession session;
         bool firstPeelDone;
         int pendingTap = -1; float pendingAt;
+        float idle; bool levelPeelStarted;
+        int boosterIntro = -1; RectTransform boosterPointer, boosterTarget; float boosterPointerStarted;
         RectTransform hintRoot, hintHand; readonly List<Image> trail = new List<Image>(); int hintIndex = -1; float hintStarted; bool hintPersistent;
         Vector2 hintOutward;
         RectTransform toastRoot; CanvasGroup toastGroup; TextMeshProUGUI toastText; float toastUntil;
@@ -39,12 +45,14 @@ namespace StickyPeerSort
             owner.PresentationEventFinished += OnEvent;
             PeelSignals.StandaloneTap += OnTap; PeelSignals.DragStarted += OnDragStarted; PeelSignals.PeelCompleted += OnPeelCompleted;
             PeelSignals.Hinted += OnHintBooster; PeelSignals.Message += OnMessage;
+            BoosterUnlocks.Introduced += OnBoosterIntroduced;
         }
         void Unsubscribe()
         {
             if (controller != null) controller.PresentationEventFinished -= OnEvent;
             PeelSignals.StandaloneTap -= OnTap; PeelSignals.DragStarted -= OnDragStarted; PeelSignals.PeelCompleted -= OnPeelCompleted;
             PeelSignals.Hinted -= OnHintBooster; PeelSignals.Message -= OnMessage;
+            BoosterUnlocks.Introduced -= OnBoosterIntroduced;
         }
         void OnDestroy() { Unsubscribe(); }
 
@@ -54,7 +62,7 @@ namespace StickyPeerSort
         void Update()
         {
             if (controller == null || controller.Session == null) return;
-            if (session != controller.Session) { session = controller.Session; firstPeelDone = false; pendingTap = -1; waited.Clear(); HideHint(); }
+            if (session != controller.Session) { session = controller.Session; firstPeelDone = false; pendingTap = -1; waited.Clear(); HideHint(); idle = 0; levelPeelStarted = false; }
             bool busy = ui.HasModal || session.State != GameplayState.Playing || (tutorial != null && tutorial.IsVisible);
             if (pendingTap >= 0 && Time.unscaledTime >= pendingAt)
             {
@@ -67,6 +75,8 @@ namespace StickyPeerSort
                 if (expired || busy || hintIndex < 0 || !session.Legal(hintIndex)) HideHint();
                 else AnimateHint();
             }
+            UpdateIdleGuide(busy);
+            UpdateBoosterPointer();
             // Level 1 shows its third sheet as soon as the first one completes, so the holding lesson is offered right after the first
             // automatic move, while a sticker without a displayed sheet still exists.
             if (!busy && hintRoot == null && LevelOne && Done(TutorialLesson.AutoMove) && !Done(TutorialLesson.Holding) && !controller.IsAnimating && !ToastVisible)
@@ -74,7 +84,9 @@ namespace StickyPeerSort
             if (queued.Count > 0 && (toastRoot == null || Time.unscaledTime >= toastUntil && toastGroup.alpha <= .01f)) { var nextTip = queued.Dequeue(); Show(nextTip.Key, nextTip.Value); }
             if (toastRoot != null)
             {
-                float target = Time.unscaledTime < toastUntil && !(tutorial != null && tutorial.IsVisible) ? 1 : 0;
+                // The tip draws above everything (own Canvas), so it steps aside while a popup is open and resumes its time after.
+                if (ui.HasModal && Time.unscaledTime < toastUntil) toastUntil += Time.unscaledDeltaTime;
+                float target = Time.unscaledTime < toastUntil && !ui.HasModal && !(tutorial != null && tutorial.IsVisible) ? 1 : 0;
                 toastGroup.alpha = Mathf.MoveTowards(toastGroup.alpha, target, Time.unscaledDeltaTime * 5);
             }
         }
@@ -82,12 +94,61 @@ namespace StickyPeerSort
         // ---------- recurring drag guide ----------
         void OnTap(int index)
         {
-            if (controller != null && session != controller.Session) { session = controller.Session; firstPeelDone = false; waited.Clear(); HideHint(); }
+            if (controller != null && session != controller.Session) { session = controller.Session; firstPeelDone = false; waited.Clear(); HideHint(); idle = 0; levelPeelStarted = false; }
             if (session == null || firstPeelDone || !session.Legal(index)) return;
             pendingTap = index; pendingAt = Time.unscaledTime + controller.balance.dragGuideDelay;
             if (hintRoot != null && !hintPersistent) HideHint();
         }
-        void OnDragStarted(int index) { pendingTap = -1; if (hintRoot != null) HideHint(); }
+        void OnDragStarted(int index) { pendingTap = -1; idle = 0; levelPeelStarted = true; if (hintRoot != null) HideHint(); }
+        void UpdateIdleGuide(bool busy)
+        {
+            if (!controller.balance.tutorialsEnabled || !LevelOne && levelPeelStarted) { idle = 0; return; }
+            bool dragging = false;
+            foreach (var view in ui.stickerViews.Values)
+                if (view.DragPeel != null && (view.DragPeel.IsPeeling || view.DragPeel.IsReturning)) { dragging = true; break; }
+            if (busy || dragging || controller.IsAnimating || hintRoot != null || boosterPointer != null) return;   // paused, not reset
+            idle += Time.unscaledDeltaTime;
+            if (idle < (LevelOne ? controller.balance.idleGuideDelayLevelOne : controller.balance.idleGuideDelayLater)) return;
+            idle = 0; int pick = IdleCandidate();
+            if (pick >= 0) ShowHint(pick, false);
+        }
+        // A peelable sticker, preferably one whose sheet is on screen (it flies there), topmost first.
+        int IdleCandidate()
+        {
+            int best = -1; bool bestTarget = false;
+            for (int i = 0; i < session.Stickers.Count; i++)
+            {
+                if (session.Stickers[i].location != StickerLocation.Board || !session.Legal(i) || !ui.stickerViews.ContainsKey(i)) continue;
+                bool target = session.HasTarget(i);
+                if (best < 0 || target && !bestTarget || target == bestTarget && session.Stickers[i].order > session.Stickers[best].order) { best = i; bestTarget = target; }
+            }
+            return best;
+        }
+        public float IdleSeconds => idle;
+        public bool BoosterPointerVisible => boosterPointer != null;
+        void OnBoosterIntroduced(int booster) { boosterIntro = booster; }
+        void UpdateBoosterPointer()
+        {
+            if (boosterIntro >= 0 && boosterPointer == null && !ui.HasModal)
+            {
+                var button = ui.BoosterButton(boosterIntro); boosterIntro = -1;
+                if (button != null && ui.theme != null && ui.theme.tutorialHand != null)
+                {
+                    boosterPointer = UIFactory.Rect("Booster unlock pointer", ui.effects.parent, new Vector2(1080, 1920), Vector2.zero);
+                    var group = boosterPointer.gameObject.AddComponent<CanvasGroup>(); group.blocksRaycasts = false; group.interactable = false;
+                    TutorialDialogStyle.DrawOnTop(boosterPointer.gameObject, false);
+                    var hand = UIFactory.Panel("Hand", boosterPointer, Vector2.one * 180, Vector2.zero, Color.white, ui.theme.tutorialHand);
+                    hand.preserveAspect = true; hand.raycastTarget = false;
+                    boosterTarget = (RectTransform)button.transform; boosterPointerStarted = Time.unscaledTime;
+                }
+            }
+            if (boosterPointer == null) return;
+            if (Time.unscaledTime - boosterPointerStarted > 3.5f || ui.HasModal || boosterTarget == null)
+            { Destroy(boosterPointer.gameObject); boosterPointer = null; return; }
+            var tip = (RectTransform)boosterPointer.GetChild(0);
+            Vector2 at = boosterPointer.InverseTransformPoint(boosterTarget.position);
+            tip.anchoredPosition = at + new Vector2(50, -57) + new Vector2(0, Mathf.Abs(Mathf.Sin((Time.unscaledTime - boosterPointerStarted) * 5)) * 22);
+        }
         void OnPeelCompleted(int index) { firstPeelDone = true; pendingTap = -1; HideHint(); }
         // Hint booster: the hand keeps demonstrating the drag-from-edge on the chosen sticker until the player starts a drag.
         void OnHintBooster(int index)
@@ -150,7 +211,7 @@ namespace StickyPeerSort
                 if (session.Stickers[i].location == StickerLocation.Board && session.Legal(i) && !session.HasTarget(i))
                 {
                     ShowHint(i, true);
-                    Toast("No sheet for this one yet? Peel it anyway.\nIt waits in the holding area.", 6);
+                    Toast(TutorialDialogStyle.Ready(ui.theme) ? "No sheet for this one yet?\nPeel it anyway.\nIt waits in the holding area." : "No sheet for this one yet? Peel it anyway.\nIt waits in the holding area.", 6);
                     return;
                 }
         }
@@ -191,6 +252,13 @@ namespace StickyPeerSort
         }
         void Show(string message, float seconds)
         {
+            bool partner = TutorialDialogStyle.Ready(ui.theme);
+            if (toastRoot == null && partner)
+            {
+                // Partner Tutorial Dialog v01 "Simple": shared navy 9-slice panel, top edge fixed, grows down per extra line.
+                toastRoot = TutorialDialogStyle.Simple(ui.effects.parent, ui.theme, out toastText);
+                toastGroup = toastRoot.gameObject.AddComponent<CanvasGroup>(); toastGroup.blocksRaycasts = false; toastGroup.alpha = 0;
+            }
             if (toastRoot == null)
             {
                 toastRoot = UIFactory.Rect("Tutorial tip", ui.effects.parent, new Vector2(900, 150), Vector2.zero);
@@ -206,9 +274,11 @@ namespace StickyPeerSort
             }
             toastRoot.SetAsLastSibling();
             toastText.text = message; toastUntil = Time.unscaledTime + seconds;
+            if (partner) TutorialDialogStyle.Fit(toastRoot, toastText);
             ui.board.GetWorldCorners(corners);
             float top = toastRoot.parent.InverseTransformPoint(corners[1]).y;
-            toastRoot.anchoredPosition = new Vector2(0, top - 95);   // just inside the top of the board, below sheets and holding area
+            // Legacy card is centred 95 below the board top (its top edge 20 below); the partner face keeps that top edge.
+            toastRoot.anchoredPosition = new Vector2(0, partner ? top - 20 : top - 95);   // just inside the top of the board, below sheets and holding area
         }
     }
 }

@@ -12,6 +12,7 @@ namespace StickyPeerSort
         GameplayUI ui;
         GameSession session;
         RectTransform root, bubble, hand;
+        bool partnerCard; float cardHeight = 300;
         CanvasGroup group;
         TutorialSpotlightGraphic spotlightVeil;
         RectTransform destinationTarget;
@@ -97,57 +98,70 @@ namespace StickyPeerSort
             if (destinationTarget != null) spotlightVeil.SetSecondaryTarget(destinationTarget, spotlightVeil.rectTransform, 18f);
             else spotlightVeil.ClearCircle2();
 
-            // 2. Prominent, high-contrast tutorial card dialog
-            var outerRim = UIFactory.Panel("Tutorial gold rim", root, new Vector2(926, 300), Vector2.zero, new Color(0.96f, 0.74f, 0.28f, 1f), ui.theme != null ? ui.theme.roundedPanel : ui.panelSprite);
-            bubble = outerRim.rectTransform;
-            var shadow = outerRim.gameObject.AddComponent<Shadow>();
-            shadow.effectColor = new Color(0, 0, 0, 0.55f);
-            shadow.effectDistance = new Vector2(0, -8);
-
-            var cardInner = UIFactory.Panel("Tutorial speech card", outerRim.transform, new Vector2(918, 292), Vector2.zero, new Color(0.08f, 0.12f, 0.23f, 0.98f), ui.theme != null ? ui.theme.roundedPanel : ui.panelSprite);
-
             string title = lesson == TutorialLesson.Peel ? "PEEL & MATCH" : lesson == TutorialLesson.Mystery ? "MYSTERY STICKER" : "UNLOCK WITH A KEY";
             string body = lesson == TutorialLesson.Peel ? "Drag a bright sticker from its edge to peel it.\nIts sheet glows to show where it goes.\nLet go early to stick it back."
                 : lesson == TutorialLesson.Mystery ? "Peel away the sticker covering the ?.\nIts hidden picture will be revealed."
                 : special.unlockCondition == UnlockCondition.CategoryCompleted ? "Complete the sheet with the key.\nIts key unlocks the chained stickers."
                 : "Remove the required sticker first\nto release these chains.";
 
-            // Lesson icon badge
-            var badge = UIFactory.Panel("Lesson badge", cardInner.transform, new Vector2(60, 60), new Vector2(-395, 98), new Color(0.96f, 0.74f, 0.28f, 0.22f), ui.theme != null ? ui.theme.roundedPanel : ui.panelSprite);
-            Sprite badgeSprite = lesson == TutorialLesson.Lock ? (ui.theme != null ? ui.theme.keyIcon : null) : (ui.theme != null ? ui.theme.tutorialHand : null);
-            if (badgeSprite != null)
+            // 2. Tutorial dialog: the partner's navy 9-slice card (Tutorial Dialog v01) when the theme carries it, else the legacy gold-rim card.
+            partnerCard = TutorialDialogStyle.Ready(ui.theme);
+            if (partnerCard)
             {
-                var icon = UIFactory.Panel("Badge icon", badge.transform, new Vector2(44, 44), Vector2.zero, Color.white, badgeSprite);
-                icon.preserveAspect = true;
+                // Peel sits above its sticker (partner 24/11) and would hide the glowing sheet slot, so the line about the glow is
+                // dropped (owner 24/11) and the card is one line shorter.
+                if (lesson == TutorialLesson.Peel) body = "Drag a bright sticker from its edge\nto peel it.\nLet go early to stick it back.";
+                var dialog = TutorialDialogStyle.Full(root, ui.theme, title, body, lesson == TutorialLesson.Peel ? "SKIP" : "GOT IT", out var button);
+                bubble = dialog; cardHeight = dialog.sizeDelta.y;
+                button.onClick.AddListener(Dismiss);
             }
-            else if (lesson == TutorialLesson.Mystery)
+            else
             {
-                var q = UIFactory.Text("Badge question mark", badge.transform, "?", 36, new Vector2(44, 44), Vector2.zero, new Color(1f, 0.88f, 0.35f, 1f));
-                q.fontStyle = FontStyles.Bold;
-                if (ui.theme != null) ui.theme.Face(q, true);
+                var outerRim = UIFactory.Panel("Tutorial gold rim", root, new Vector2(926, 300), Vector2.zero, new Color(0.96f, 0.74f, 0.28f, 1f), ui.theme != null ? ui.theme.roundedPanel : ui.panelSprite);
+                bubble = outerRim.rectTransform;
+                var shadow = outerRim.gameObject.AddComponent<Shadow>();
+                shadow.effectColor = new Color(0, 0, 0, 0.55f);
+                shadow.effectDistance = new Vector2(0, -8);
+
+                var cardInner = UIFactory.Panel("Tutorial speech card", outerRim.transform, new Vector2(918, 292), Vector2.zero, new Color(0.08f, 0.12f, 0.23f, 0.98f), ui.theme != null ? ui.theme.roundedPanel : ui.panelSprite);
+
+                // Lesson icon badge
+                var badge = UIFactory.Panel("Lesson badge", cardInner.transform, new Vector2(60, 60), new Vector2(-395, 98), new Color(0.96f, 0.74f, 0.28f, 0.22f), ui.theme != null ? ui.theme.roundedPanel : ui.panelSprite);
+                Sprite badgeSprite = lesson == TutorialLesson.Lock ? (ui.theme != null ? ui.theme.keyIcon : null) : (ui.theme != null ? ui.theme.tutorialHand : null);
+                if (badgeSprite != null)
+                {
+                    var icon = UIFactory.Panel("Badge icon", badge.transform, new Vector2(44, 44), Vector2.zero, Color.white, badgeSprite);
+                    icon.preserveAspect = true;
+                }
+                else if (lesson == TutorialLesson.Mystery)
+                {
+                    var q = UIFactory.Text("Badge question mark", badge.transform, "?", 36, new Vector2(44, 44), Vector2.zero, new Color(1f, 0.88f, 0.35f, 1f));
+                    q.fontStyle = FontStyles.Bold;
+                    if (ui.theme != null) ui.theme.Face(q, true);
+                }
+
+                var heading = UIFactory.Text("Tutorial title TMP", cardInner.transform, title, 36, new Vector2(650, 50), new Vector2(-25, 98), new Color(1f, 0.88f, 0.35f, 1f));
+                heading.alignment = TextAlignmentOptions.Left;
+                heading.fontStyle = FontStyles.Bold;
+                if (ui.theme != null) ui.theme.Face(heading, true);
+
+                var text = UIFactory.Text("Tutorial explanation TMP", cardInner.transform, body, 29, new Vector2(680, 172), new Vector2(-60, -38), Color.white);
+                // Top-aligned under the title and shrunk to fit, so a long line never wraps up into the heading.
+                text.alignment = TextAlignmentOptions.TopLeft;
+                text.enableAutoSizing = true; text.fontSizeMin = 20; text.fontSizeMax = 29;
+                text.overflowMode = TextOverflowModes.Truncate;
+                text.fontStyle = FontStyles.Normal;
+                if (ui.theme != null) ui.theme.Face(text, false);
+
+                var button = UIFactory.Button("Dismiss tutorial", cardInner.transform, lesson == TutorialLesson.Peel ? "SKIP" : "GOT IT", new Vector2(165, 58), new Vector2(345, -88), new Color(0.28f, 0.74f, 0.16f, 1f), ui.theme != null ? ui.theme.roundedPanel : ui.panelSprite);
+                var label = button.GetComponentInChildren<TextMeshProUGUI>();
+                label.fontSize = 25;
+                label.fontStyle = FontStyles.Bold;
+                label.color = Color.white;
+                if (ui.theme != null) ui.theme.ApplyTextStyle(label);
+                if (ui.theme != null) ui.theme.Face(label, false);
+                button.onClick.AddListener(Dismiss);
             }
-
-            var heading = UIFactory.Text("Tutorial title TMP", cardInner.transform, title, 36, new Vector2(650, 50), new Vector2(-25, 98), new Color(1f, 0.88f, 0.35f, 1f));
-            heading.alignment = TextAlignmentOptions.Left;
-            heading.fontStyle = FontStyles.Bold;
-            if (ui.theme != null) ui.theme.Face(heading, true);
-
-            var text = UIFactory.Text("Tutorial explanation TMP", cardInner.transform, body, 29, new Vector2(680, 172), new Vector2(-60, -38), Color.white);
-            // Top-aligned under the title and shrunk to fit, so a long line never wraps up into the heading.
-            text.alignment = TextAlignmentOptions.TopLeft;
-            text.enableAutoSizing = true; text.fontSizeMin = 20; text.fontSizeMax = 29;
-            text.overflowMode = TextOverflowModes.Truncate;
-            text.fontStyle = FontStyles.Normal;
-            if (ui.theme != null) ui.theme.Face(text, false);
-
-            var button = UIFactory.Button("Dismiss tutorial", cardInner.transform, lesson == TutorialLesson.Peel ? "SKIP" : "GOT IT", new Vector2(165, 58), new Vector2(345, -88), new Color(0.28f, 0.74f, 0.16f, 1f), ui.theme != null ? ui.theme.roundedPanel : ui.panelSprite);
-            var label = button.GetComponentInChildren<TextMeshProUGUI>();
-            label.fontSize = 25;
-            label.fontStyle = FontStyles.Bold;
-            label.color = Color.white;
-            if (ui.theme != null) ui.theme.ApplyTextStyle(label);
-            if (ui.theme != null) ui.theme.Face(label, false);
-            button.onClick.AddListener(Dismiss);
 
             subjectGlow = DestinationPreviewGlow.Show(subjectView.image, subjectView.Definition, false);
             if (destinationTarget != null && lesson == TutorialLesson.Peel && targetCategory >= 0 && ui.categoryViews.TryGetValue(targetCategory, out var destCard))
@@ -190,7 +204,15 @@ namespace StickyPeerSort
         {
             var point = root.InverseTransformPoint(Point()); float t = Time.unscaledTime - started;
                         // Below the board, over the idle boosters, so the card never hides the stickers.
-            bubble.anchoredPosition = new Vector2(0, CardY(-700));
+            float cardY = CardY(-700);
+            // The partner card grows upward from a fixed bottom edge (pivot at the bottom), so every lesson shares it.
+            bubble.anchoredPosition = new Vector2(0, partnerCard ? cardY - TutorialDialogStyle.FullFaceHalfHeight : cardY);
+            // Partner 24/11: the first lesson (Peel, level 1) sits just above the demonstrated sticker, so the text is read right
+            // next to the gesture and nothing covers the area being dragged. Without room above it keeps the placement above.
+            // Owner 24/11: when the card above would hide the glowing destination slot (16:9 squeezes the board), it goes just
+            // under the sticker instead, over the dimmed rows, clear of the hand; with no room there either, the old placement.
+            float placed;
+            if (partnerCard && ActiveLesson == TutorialLesson.Peel && PeelCardBottom(point.y, out placed)) bubble.anchoredPosition = new Vector2(0, placed);
 
             var guideRect = (actionView != null ? actionView.Rect : subjectView.Rect);
             if (spotlightVeil != null && guideRect != null)
@@ -206,6 +228,22 @@ namespace StickyPeerSort
             hand.anchoredPosition = (Vector2)point + new Vector2(50, -57) + (drag ? -outward * travel : new Vector2(0, travel));
             hand.localScale = Vector3.one * (1 - Mathf.Sin(f * Mathf.PI) * .08f);
         }
+        const float AboveGap = 24, TopReserve = 150, BottomReserve = 40;   // gap to the sticker; header and screen edge stay clear
+        bool PeelCardBottom(float pointY, out float bottom)
+        {
+            var subject = Bounds(subjectView.Rect);
+            var destination = destinationTarget != null ? Bounds(destinationTarget) : Rect.zero;
+            bottom = subject.yMax + AboveGap;
+            if (bottom + cardHeight <= root.rect.height * .5f - TopReserve && (destinationTarget == null || Overlap(CardRect(bottom), destination) <= 0)) return true;
+            float handBottom = hand != null ? pointY - 57 - hand.rect.height * .5f : subject.yMin;   // hand rests below-right of the sticker
+            bottom = Mathf.Min(subject.yMin, handBottom) - AboveGap - cardHeight;
+            return bottom >= -root.rect.height * .5f + BottomReserve;
+        }
+        Rect CardRect(float bottom) { var r = TutorialDialogStyle.FullRect(0, 0); return new Rect(r.x, bottom, r.width, cardHeight); }
+        public bool CardAboveSubject => bubble != null && subjectView != null && bubble.anchoredPosition.y >= Bounds(subjectView.Rect).yMax;
+        public bool CardBelowSubject => bubble != null && subjectView != null && bubble.anchoredPosition.y + cardHeight <= Bounds(subjectView.Rect).yMin;
+        public bool CardCoversDestination => bubble != null && destinationTarget != null
+            && Overlap(CardRect(bubble.anchoredPosition.y), Bounds(destinationTarget)) > 0;
         float CardY(float preferred)
         {
             var subject = Bounds(subjectView.Rect);
@@ -214,8 +252,8 @@ namespace StickyPeerSort
             float best = 0, score = float.MaxValue;
             foreach (float candidate in new[] { preferred, waiting.center.y, (waiting.yMin + Bounds(ui.board).yMax) * .5f, 0, -320, -540, 560 })
             {
-                float y = Mathf.Clamp(candidate, -700, 620);
-                var rect = new Rect(-464, y - 150, 928, 300);
+                float y = Mathf.Clamp(candidate, partnerCard ? -685 : -700, 620);
+                var rect = partnerCard ? TutorialDialogStyle.FullRect(y, cardHeight) : new Rect(-464, y - 150, 928, 300);
                 float value = Overlap(rect, subject) * 50 + Overlap(rect, action) * 50 + Overlap(rect, gallery) * 20
                     + Overlap(rect, waiting) * (session.Buffer.Count > 0 ? 10 : .1f) + Mathf.Abs(y - preferred) * .01f;
                 if (value < score) { best = y; score = value; }

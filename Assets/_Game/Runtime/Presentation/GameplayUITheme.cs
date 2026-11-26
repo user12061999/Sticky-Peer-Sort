@@ -53,6 +53,9 @@ namespace StickyPeerSort
             int n = headerPalette.Length; return headerPalette[((priority % n) + n) % n];
         }
         public Sprite tutorialHand;
+        [Header("Tutorial Dialog v01 (partner): shared 9-slice panel for Full/Simple + ivory button; empty = legacy cards")]
+        public Sprite tutorialDialogPanel;
+        public Sprite tutorialDialogButton;
         [Header("TextMeshPro SDF presets")]
         public Material headingTextMaterial, lightTextMaterial, darkTextMaterial;
         public void ApplyTextStyle(TMP_Text text)

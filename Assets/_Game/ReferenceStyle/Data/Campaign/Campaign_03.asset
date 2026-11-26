@@ -139,7 +139,7 @@ MonoBehaviour:
     size: {x: 291.71475, y: 291.71475}
     rotation: -5.956311
     scale: 0.95
-    sortingOrder: 18
+    sortingOrder: 17
     pileId: tray_2
     special:
       kind: 0
@@ -223,7 +223,7 @@ MonoBehaviour:
     size: {x: 311.35446, y: 311.35446}
     rotation: 8.487133
     scale: 0.95
-    sortingOrder: 17
+    sortingOrder: 18
     pileId: tray_2
     special:
       kind: 0
@@ -432,8 +432,8 @@ MonoBehaviour:
   solutionTrace:
   - Campaign_03_004
   - Campaign_03_007
-  - Campaign_03_000
   - Campaign_03_006
+  - Campaign_03_000
   - Campaign_03_001
   - Campaign_03_002
   - Campaign_03_003

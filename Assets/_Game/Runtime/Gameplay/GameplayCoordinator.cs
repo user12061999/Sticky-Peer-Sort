@@ -32,7 +32,30 @@ namespace StickyPeerSort
         {
             peeling = -1;
             presenter.Reset(); levelIndex = (display - 1) % Mathf.Max(1, levels.Count); context.DisplayLevel = display;
-            context.Session = sessions.Create(levels.Get(levelIndex)); screen.HideModal(); screen.Render();
+            context.Session = sessions.Create(levels.Get(levelIndex)); screen.HideModal();
+            int unlocked = GrantNextBooster(); screen.Render();
+            if (unlocked >= 0) IntroduceBooster(unlocked);
+        }
+        // ---------- gradual booster unlocks (partner 24/11) ----------
+        bool Open(int booster) { return BoosterUnlocks.Open(context.Balance, booster, context.DisplayLevel); }
+        int GrantNextBooster()
+        {
+            int booster = BoosterUnlocks.Pending(context.Balance, progress.Data, context.DisplayLevel);
+            if (booster >= 0) { BoosterUnlocks.Grant(context.Balance, progress.Data, booster); progress.Flush(); }
+            return booster;
+        }
+        // One popup per newly opened booster; an older save that skipped several unlock levels gets them one after another.
+        void IntroduceBooster(int booster)
+        {
+            int gift = BoosterUnlocks.Gift(context.Balance, booster);
+            screen.ShowModal("NEW BOOSTER: " + BoosterUnlocks.Titles[booster],
+                BoosterUnlocks.Descriptions[booster] + (gift > 0 ? "\nHere " + (gift == 1 ? "is 1 free use" : "are " + gift + " free uses") + " to start!" : ""),
+                "GOT IT", () =>
+                {
+                    screen.HideModal(); BoosterUnlocks.RaiseIntroduced(booster);
+                    int next = GrantNextBooster(); screen.SynchronizeAfterMoves();
+                    if (next >= 0) IntroduceBooster(next);
+                }, null, null);
         }
         public void RestartLevel()
         {
@@ -68,17 +91,17 @@ namespace StickyPeerSort
         }
         public void CancelPeel(int index) { if (peeling == index) peeling = -1; }
         public bool StickerAnimating(int index) { return presenter.HoldsSticker(index); }
-        public void Undo() { if (peeling < 0 && !presenter.IsBusy && boosters.Undo(Session, context.Balance)) { screen.HideModal(); screen.Render(); } }
-        public void Extra() { if (peeling < 0 && !presenter.IsBusy && boosters.Extra(Session, context.Balance)) screen.Render(); }
+        public void Undo() { if (Open(0) && peeling < 0 && !presenter.IsBusy && boosters.Undo(Session, context.Balance)) { screen.HideModal(); screen.Render(); } }
+        public void Extra() { if (Open(2) && peeling < 0 && !presenter.IsBusy && boosters.Extra(Session, context.Balance)) screen.Render(); }
         public void Hint()
         {
-            if (!Available) return; int index;
+            if (!Available || !Open(1)) return; int index;
             if (boosters.Hint(Session, context.Balance, out index)) screen.HighlightSticker(index);
             else screen.Notify("No verified path found. Undo or restart to try another order.");
         }
         public void Shuffle()
         {
-            if (!Available) return; GameSession shuffled;
+            if (!Available || !Open(3)) return; GameSession shuffled;
             if (boosters.Shuffle(Session, context.Balance, out shuffled)) { context.Session = shuffled; screen.Render(); }
             else screen.Notify("No safe shuffle found. Try a hint.");
         }
@@ -93,17 +116,17 @@ namespace StickyPeerSort
                     "NEXT LEVEL", () => LoadDisplayLevel(next), "RETRY", RestartLevel);
             }
             else if (Session.State == GameplayState.Fail)
-                screen.ShowModal("TRAY FULL!", "All " + Session.Capacity + " waiting slots are occupied (" + Session.Buffer.Count + " / " + Session.Capacity + ").\nUndo the last move or retry.", "RETRY", RestartLevel, "UNDO", UndoFromFail);
+                screen.ShowModal("TRAY FULL!", "All " + Session.Capacity + " waiting slots are occupied (" + Session.Buffer.Count + " / " + Session.Capacity + ")." + (Open(0) ? "\nUndo the last move or retry." : "\nRetry with a different order."), "RETRY", RestartLevel, Open(0) ? "UNDO" : null, UndoFromFail);
         }
         void UndoFromFail()
         {
             screen.HideModal(); Undo();
-            if (Session.State == GameplayState.Fail) screen.ShowModal("NO UNDO LEFT", "Restart for a fresh tray.", "RETRY", RestartLevel, "+ SLOT", ExtraFromFail);
+            if (Session.State == GameplayState.Fail) screen.ShowModal("NO UNDO LEFT", "Restart for a fresh tray.", "RETRY", RestartLevel, Open(2) ? "+ SLOT" : null, ExtraFromFail);
         }
         void ExtraFromFail()
         {
             if (!context.Balance.boostersEnabled || progress.Data.extraSlot <= 0)
-            { screen.ShowModal("NO EXTRA SLOTS LEFT", "Restart to try another order.", "RETRY", RestartLevel, "UNDO", UndoFromFail); return; }
+            { screen.ShowModal("NO EXTRA SLOTS LEFT", "Restart to try another order.", "RETRY", RestartLevel, Open(0) ? "UNDO" : null, UndoFromFail); return; }
             screen.HideModal(); Extra();
         }
         public void ConfirmRestart()

@@ -177,6 +177,37 @@ namespace StickyPeerSort
             primary.GetComponentInChildren<TextMeshProUGUI>().text = a; secondary.GetComponentInChildren<TextMeshProUGUI>().text = b;
             primary.onClick.AddListener(() => actionA()); secondary.onClick.AddListener(() => actionB());
             if (Scrap) SkinScrapbookModal(title, a, b);
+            // A popup with one choice (booster introduction, fail popups while a booster is still locked) hides the second button.
+            secondary.gameObject.SetActive(!string.IsNullOrEmpty(b));
+            if (title.StartsWith("NEW BOOSTER") && modalIcon != null)
+            {
+                var button = BoosterButton(Array.IndexOf(BoosterUnlocks.Titles, title.Substring(title.IndexOf(':') + 1).Trim()));
+                var art = button != null ? button.transform.Find("Booster icon") : null;
+                var image = art != null ? art.GetComponent<Image>() : null;
+                if (image != null && image.sprite != null) { modalIcon.gameObject.SetActive(true); modalIcon.sprite = image.sprite; modalIcon.preserveAspect = true; modalIcon.color = new Color32(0x5B, 0x9B, 0xE6, 255); }   // white glyphs: tint to stay visible on the paper
+            }
+        }
+        public Button BoosterButton(int booster)
+        {
+            switch (booster) { case 0: return undo; case 1: return hint; case 2: return extra; case 3: return shuffle; }
+            return null;
+        }
+        // Locked booster: no count badge, "LV n" instead of its name, a lock over the greyed icon; it cannot be pressed.
+        void SetBoosterLock(Button button, TextMeshProUGUI counter, int booster, bool open, int unlockLevel)
+        {
+            if (button == null) return;
+            if (counter != null && counter.transform.parent != button.transform) counter.transform.parent.gameObject.SetActive(open);
+            var label = button.transform.Find("Label"); var caption = label != null ? label.GetComponent<TextMeshProUGUI>() : null;
+            if (caption != null && (counter != null || !open)) caption.text = open ? BoosterUnlocks.Titles[booster] : "LV " + unlockLevel;
+            var art = button.transform.Find("Booster icon"); var icon = art != null ? art.GetComponent<Image>() : null;
+            if (icon != null) icon.color = open ? Color.white : new Color(.62f, .62f, .62f, 1);
+            var padlock = button.transform.Find("Booster lock");
+            if (padlock == null && !open && theme != null && theme.lockIcon != null)
+            {
+                var image = UIFactory.Panel("Booster lock", button.transform, Vector2.one * 92, new Vector2(0, -6), Color.white, theme.lockIcon);
+                image.preserveAspect = true; image.raycastTarget = false; padlock = image.transform;
+            }
+            if (padlock != null) { padlock.gameObject.SetActive(!open); padlock.SetAsLastSibling(); }
         }
         // Scrapbook GUI v01 has no popup art, so popups are built from the same parts as the board: a cream collection sheet
         // with the tan rim, a tinted header band (mint = win, coral = fail, blue = pause/restart), ink text and pill buttons.
@@ -314,10 +345,17 @@ namespace StickyPeerSort
             SetBoosterCount(hint, hintCount, "HINT", owner.Progress.hint);
             SetBoosterCount(extra, extraCount, "+ SLOT", owner.Progress.extraSlot);
             SetBoosterCount(shuffle, shuffleCount, "MIX", owner.Progress.shuffle);
-            undo.interactable = owner.Balance.boostersEnabled && owner.Progress.undo > 0 && s.CanUndo;
-            hint.interactable = owner.Balance.boostersEnabled && owner.Progress.hint > 0;
-            extra.interactable = owner.Balance.boostersEnabled && owner.Progress.extraSlot > 0;
-            shuffle.interactable = owner.Balance.boostersEnabled && owner.Progress.shuffle > 0;
+            int level = owner is GameplayContext current && current.DisplayLevel > 0 ? current.DisplayLevel : s.Level.levelNumber;
+            var counters = new[] { undoCount, hintCount, extraCount, shuffleCount }; var open = new bool[BoosterUnlocks.Count];
+            for (int i = 0; i < open.Length; i++)
+            {
+                open[i] = BoosterUnlocks.Open(owner.Balance, i, level);
+                SetBoosterLock(BoosterButton(i), counters[i], i, open[i], BoosterUnlocks.Level(owner.Balance, i));
+            }
+            undo.interactable = open[0] && owner.Balance.boostersEnabled && owner.Progress.undo > 0 && s.CanUndo;
+            hint.interactable = open[1] && owner.Balance.boostersEnabled && owner.Progress.hint > 0;
+            extra.interactable = open[2] && owner.Balance.boostersEnabled && owner.Progress.extraSlot > 0;
+            shuffle.interactable = open[3] && owner.Balance.boostersEnabled && owner.Progress.shuffle > 0;
             foreach (var button in new[] { undo, hint, extra, shuffle })
                 if (button.TryGetComponent<CanvasGroup>(out var group)) group.alpha = button.interactable ? 1 : .72f;
         }

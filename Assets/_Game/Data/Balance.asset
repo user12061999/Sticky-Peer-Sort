@@ -64,7 +64,7 @@ MonoBehaviour:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
-  startingBoosters: 10
+  startingBoosters: 0
   boostersEnabled: 1
   haptics: 1
   peelFeedbackFastSpeed: 3
@@ -79,3 +79,7 @@ MonoBehaviour:
   touchSlop: 48
   dragGuideDelay: 0.45
   dragGuideDuration: 2.6
+  idleGuideDelayLevelOne: 5
+  idleGuideDelayLater: 8
+  boosterUnlockLevels: 0400000006000000090000000c000000
+  boosterUnlockGifts: 03000000030000000200000002000000
