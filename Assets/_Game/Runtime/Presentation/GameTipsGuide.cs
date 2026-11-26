@@ -129,9 +129,11 @@ namespace StickyPeerSort
         void OnBoosterIntroduced(int booster) { boosterIntro = booster; }
         void UpdateBoosterPointer()
         {
-            if (boosterIntro >= 0 && boosterPointer == null && !ui.HasModal)
+            // Partner 26/11: the hand waits until the booster can really be used (Undo needs a finished move first).
+            var pending = boosterIntro >= 0 ? ui.BoosterButton(boosterIntro) : null;
+            if (boosterIntro >= 0 && boosterPointer == null && !ui.HasModal && (pending == null || pending.interactable && !controller.IsAnimating))
             {
-                var button = ui.BoosterButton(boosterIntro); boosterIntro = -1;
+                var button = pending; boosterIntro = -1;
                 if (button != null && ui.theme != null && ui.theme.tutorialHand != null)
                 {
                     boosterPointer = UIFactory.Rect("Booster unlock pointer", ui.effects.parent, new Vector2(1080, 1920), Vector2.zero);

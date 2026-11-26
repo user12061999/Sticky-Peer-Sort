@@ -39,9 +39,12 @@ namespace StickyPeerSort
             if (session != controller.Session) { Clear(); session = controller.Session; }
             var next = TutorialGuidePolicy.Next(session, save.Data.completedTutorials);
             if (next != ActiveLesson) Clear();
-            bool interacting = controller.IsAnimating || ui.HasModal || session.State != GameplayState.Playing;
+            bool interacting = controller.IsAnimating || ui.HasModal || session.State != GameplayState.Playing, peeling = false;
             foreach (var view in ui.stickerViews.Values)
-                if (view.DragPeel != null && (view.DragPeel.IsPeeling || view.DragPeel.IsReturning)) { interacting = true; break; }
+                if (view.DragPeel != null && (view.DragPeel.IsPeeling || view.DragPeel.IsReturning)) { interacting = peeling = true; break; }
+            // Partner 26/11: playing past the key lesson (a drag peel, or a tap that moves a sticker) used to hide it and bring it
+            // back after every move. The player has moved on, so a move closes the lesson as if GOT IT was tapped.
+            if (ActiveLesson == TutorialLesson.Lock && root != null && (peeling || controller.IsAnimating)) { Dismiss(); return; }
             if (root != null) SetVisible(!interacting);
             if (interacting || next == TutorialLesson.None) return;
             if (root != null && subjectView == null) Clear();

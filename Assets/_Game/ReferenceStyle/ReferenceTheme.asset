@@ -49,7 +49,7 @@ MonoBehaviour:
   extraIcon: {fileID: 21300000, guid: 92612e52b2aa04624b7f415f38d6426f, type: 3}
   shuffleIcon: {fileID: 21300000, guid: ea91f02a0f42c4a999205804eaef008e, type: 3}
   keyIcon: {fileID: 21300000, guid: ba5483ff7f88c4c3ca881c0f56955f28, type: 3}
-  lockIcon: {fileID: 21300000, guid: 1aeb9cf6ff7504198a4aed0e5932f5e2, type: 3}
+  lockIcon: {fileID: 21300000, guid: 899da40fa9ae1462c8e7e40a89da5ca1, type: 3}
   outlinePanel: {fileID: 21300000, guid: 1278b9c3423f9478e872117807249e44, type: 3}
   innerPanel: {fileID: 21300000, guid: 02d16dbf98f24414b9a2de2e2eb827c4, type: 3}
   titleRibbon: {fileID: 21300000, guid: cb5f2999723b840f1899e5e01cbba819, type: 3}

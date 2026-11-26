@@ -47,7 +47,7 @@ namespace StickyPeerSort.Editor
                 EditorUtility.SetDirty(theme);
             }
             if (theme.keyIcon == null) theme.keyIcon = Sprite("Icon_ItemIcons/128/ItemIcon_Key_Gold.png");
-            if (theme.lockIcon == null) theme.lockIcon = Sprite("IconMisc/Icon_Lock02.png");
+            if (theme.lockIcon == null) theme.lockIcon = Sprite("IconMisc/Icon_Lock03.png");   // closed padlock (partner 26/11)
             if (theme.tutorialHand == null) theme.tutorialHand = Sprite("Icon_TutorialHand/256/tutorial_hand_2.png");
             EditorUtility.SetDirty(theme); WarmTextMaterials.Ensure(theme);
             return theme;

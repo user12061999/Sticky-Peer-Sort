@@ -43,7 +43,6 @@ namespace StickyPeerSort
             Vector2 c0 = relativeTo.InverseTransformPoint(corners[0]);
             Vector2 c1 = relativeTo.InverseTransformPoint(corners[1]);
             Vector2 c2 = relativeTo.InverseTransformPoint(corners[2]);
-            Vector2 c3 = relativeTo.InverseTransformPoint(corners[3]);
             Vector2 localCenter = (c0 + c2) * 0.5f;
             float w = Vector2.Distance(c1, c2);
             float h = Vector2.Distance(c0, c1);
@@ -64,12 +63,28 @@ namespace StickyPeerSort
             Vector2 c0 = relativeTo.InverseTransformPoint(corners[0]);
             Vector2 c1 = relativeTo.InverseTransformPoint(corners[1]);
             Vector2 c2 = relativeTo.InverseTransformPoint(corners[2]);
-            Vector2 c3 = relativeTo.InverseTransformPoint(corners[3]);
             Vector2 localCenter = (c0 + c2) * 0.5f;
             float w = Vector2.Distance(c1, c2);
             float h = Vector2.Distance(c0, c1);
             float r = Mathf.Max(w, h) * 0.54f + padding;
             SetCircle2(localCenter, r);
+        }
+
+        // Partner 26/11 (Pixel 6): the canvas batches UI vertices into the space of the canvas that draws them, so the shader
+        // sees canvas-space positions, not this graphic's local ones. The safe area moves the layout away from the canvas
+        // centre (notch inset), which shifted every cutout off its target. Centres are kept local (raycasts use them) and
+        // converted to the batching space only for the material.
+        Vector2 ShaderPoint(Vector2 local)
+        {
+            var space = canvas != null ? canvas.transform : null;
+            if (space == null || space == transform) return local;
+            return space.InverseTransformPoint(rectTransform.TransformPoint(local));
+        }
+        float ShaderScale()
+        {
+            var space = canvas != null ? canvas.transform : null;
+            if (space == null || space == transform) return 1f;
+            return Mathf.Abs(space.InverseTransformVector(rectTransform.TransformVector(Vector3.right)).x);
         }
 
         public override Material materialForRendering
@@ -83,11 +98,12 @@ namespace StickyPeerSort
                 }
                 if (spotlightMat != null)
                 {
-                    spotlightMat.SetVector("_Center1", new Vector4(center1.x, center1.y, 0, 0));
-                    spotlightMat.SetFloat("_Radius1", radius1);
-                    spotlightMat.SetVector("_Center2", new Vector4(center2.x, center2.y, 0, 0));
-                    spotlightMat.SetFloat("_Radius2", radius2);
-                    spotlightMat.SetFloat("_Softness", softness);
+                    Vector2 p1 = ShaderPoint(center1), p2 = ShaderPoint(center2); float k = ShaderScale();
+                    spotlightMat.SetVector("_Center1", new Vector4(p1.x, p1.y, 0, 0));
+                    spotlightMat.SetFloat("_Radius1", radius1 * k);
+                    spotlightMat.SetVector("_Center2", new Vector4(p2.x, p2.y, 0, 0));
+                    spotlightMat.SetFloat("_Radius2", radius2 * k);
+                    spotlightMat.SetFloat("_Softness", softness * k);
                     // The vertex colour already carries the graphic colour; a white tint keeps its alpha from being applied twice.
                     spotlightMat.SetColor("_Color", Color.white);
                     return spotlightMat;
