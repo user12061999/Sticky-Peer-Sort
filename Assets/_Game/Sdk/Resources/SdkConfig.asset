@@ -20,6 +20,6 @@ MonoBehaviour:
   facebookAppId: 1110215641599207
   facebookClientToken: d160cf9b53efc8e14bc5ac5d47ce9474
   adjustAppToken: i5wrb7motuyo
-  adjustEnvironment: 0
+  adjustEnvironment: 1
   adjustVerboseLogging: 1
   initializeInEditor: 0

@@ -68,6 +68,7 @@ namespace StickyPeerSort.Sdk
             if (!config.HasMax) { Debug.LogWarning("[SDK] MAX SDK key is empty; AppLovin MAX skipped."); return; }
             MaxSdkCallbacks.OnSdkInitializedEvent += OnMaxInitialized;
             MaxSdk.SetVerboseLogging(config.maxVerboseLogging);
+            MaxSdk.SetSdkKey(config.maxSdkKey.Trim());   // partner CPI guide: set the key explicitly before InitializeSdk
             MaxSdk.InitializeSdk();
         }
 

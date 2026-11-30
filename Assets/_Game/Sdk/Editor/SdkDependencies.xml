@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Adjust reads the Google Advertising ID (gps_adid) through this library on Android. -->
+<dependencies>
+    <androidPackages>
+        <androidPackage spec="com.google.android.gms:play-services-ads-identifier:18.2.0">
+            <repositories>
+                <repository>https://maven.google.com</repository>
+            </repositories>
+        </androidPackage>
+    </androidPackages>
+</dependencies>
