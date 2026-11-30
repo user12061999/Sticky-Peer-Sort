@@ -180,6 +180,31 @@ namespace StickyPeerSort.Tests
             yield return WaitForAnimation(); Assert.AreEqual(1, controller.ui.categoryViews[0].FilledCount);
             controller.Undo(); Assert.IsTrue(controller.ui.stickerViews.ContainsKey(0)); Assert.AreEqual(0, controller.Session.Categories[0].Count);
         }
+        // Partner 26/11 (round 4): Undo shows which move was taken back by flying the sticker home from the sheet or holding slot.
+        [UnityTest] public IEnumerator UndoFliesTheStickerBackFromItsSheetAndFromTheHoldingSlot()
+        {
+            LoadFlatLevel(0, 1); controller.Save.Data.undo = 5;
+            foreach (int sticker in new[] { 0, 4 })
+            {
+                controller.Tap(sticker); yield return WaitForAnimation();
+                bool collected = controller.Session.Stickers[sticker].location == StickerLocation.Collected;
+                Assert.AreEqual(sticker == 0, collected, "Sticker 0 matches the open sheet, sticker 4 waits in the holding row.");
+                Vector3 from = collected ? controller.ui.categoryViews[0].targets[System.Array.IndexOf(controller.Session.Categories[0].targets, sticker)].transform.position
+                    : controller.ui.waitingViews[sticker].transform.position;
+                controller.Undo();
+                var ghost = controller.ui.effects.Find("Undo sticker " + sticker); Assert.IsNotNull(ghost, "Undo must animate the returning sticker.");
+                var view = controller.ui.stickerViews[sticker]; var group = view.GetComponent<CanvasGroup>();
+                Assert.Less(Vector3.Distance(from, ghost.position), Vector3.Distance(from, view.transform.position) * .25f, "The flight starts where the sticker was drawn.");
+                Assert.IsNotNull(group); Assert.AreEqual(0, group.alpha, "The board copy waits hidden until the flight lands.");
+                Assert.IsTrue(controller.IsAnimating); Assert.IsFalse(controller.CanTap);
+                yield return null; yield return null;
+                Assert.Greater(Vector3.Distance(from, ghost.position), 1f, "The sticker travels toward the board.");
+                yield return WaitForAnimation();
+                Assert.IsTrue(ghost == null || !ghost.gameObject.activeInHierarchy);
+                group = view.GetComponent<CanvasGroup>(); Assert.IsTrue(group == null || group.alpha == 1);
+                Assert.AreEqual(StickerLocation.Board, controller.Session.Stickers[sticker].location); Assert.IsTrue(controller.CanTap);
+            }
+        }
         [UnityTest] public IEnumerator FullDragWithoutMatchingSheetLandsInWaitingArea()
         {
             LoadFlatLevel(0, 1); var view = controller.ui.stickerViews[4]; Vector2 start; var pointer = BeginPeel(4, out start);
@@ -609,6 +634,7 @@ namespace StickyPeerSort.Tests
             foreach (int i in new[] { 8, 9, 10, 11 }) { Assert.IsFalse(controller.Session.HasTarget(i)); controller.Tap(i); yield return WaitForAnimation(); }
             Assert.AreEqual(GameplayState.Fail, controller.Session.State); Assert.IsTrue(controller.ui.modal.activeSelf);
             controller.ui.secondary.onClick.Invoke(); Assert.AreEqual(GameplayState.Playing, controller.Session.State); Assert.AreEqual(3, controller.Session.Buffer.Count);
+            yield return WaitForAnimation();   // the undone sticker flies home first (partner 26/11); input is held during that flight
             controller.Tap(11); yield return WaitForAnimation(); Assert.AreEqual(GameplayState.Fail, controller.Session.State);
             controller.ui.primary.onClick.Invoke(); Assert.AreEqual(GameplayState.Playing, controller.Session.State); Assert.IsEmpty(controller.Session.Buffer);
         }

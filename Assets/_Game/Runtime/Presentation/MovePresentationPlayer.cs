@@ -5,7 +5,7 @@ using UnityEngine;
 namespace StickyPeerSort
 {
     // Unity animation adapter. Logical gameplay only sees IMovePresenter.
-    public sealed class MovePresentationPlayer : IMovePresenter
+    public sealed class MovePresentationPlayer : IMovePresenter, IUndoPresenter
     {
         readonly GameplayUI ui;
         readonly IGameplayReadModel context;
@@ -24,7 +24,7 @@ namespace StickyPeerSort
         { this.ui = ui; this.context = context; this.runner = runner; }
         public void Reset()
         {
-            runner.CancelAll(); activePresentations = issuedMove = nextCommit = 0;
+            runner.CancelAll(); activePresentations = issuedMove = nextCommit = undoFlights = 0;
             IsBusy = transitionPending = false; Phase = null; heldStickers.Clear(); if (ui != null && ui.effects != null) UIFactory.Clear(ui.effects);
             if (ui != null) ui.Celebration?.ResetEffects();
         }
@@ -177,6 +177,114 @@ namespace StickyPeerSort
             if (activePresentations > 0) yield break;
             Phase = null; IsBusy = false; transitionPending = false; heldStickers.Clear();
             Drained?.Invoke();
+        }
+        // ---------- Undo return flight (partner 26/11, round 4) ----------
+        sealed class UndoSource { public Vector3 position; public Vector2 size; public bool known; public int category = -1, slot = -1; }
+        public object CaptureUndo(GameSession before)
+        {
+            var sources = new Dictionary<int, UndoSource>();
+            if (ui == null || before == null) return sources;
+            for (int i = 0; i < before.Stickers.Count; i++)
+            {
+                if (before.Stickers[i].location == StickerLocation.Board) continue;
+                var source = new UndoSource(); UnityEngine.UI.Image waiting;
+                if (ui.waitingViews.TryGetValue(i, out waiting) && waiting != null)
+                { source.position = waiting.transform.position; source.size = waiting.rectTransform.sizeDelta; source.known = true; }
+                for (int c = 0; c < before.Categories.Count && source.category < 0; c++)
+                {
+                    var targets = before.Categories[c].targets;
+                    for (int s = 0; s < targets.Length; s++) if (targets[s] == i) { source.category = c; source.slot = s; break; }
+                }
+                if (!source.known && source.category >= 0) source.known = SlotOf(source.category, source.slot, out source.position, out source.size);
+                sources[i] = source;
+            }
+            return sources;
+        }
+        public void PlayUndo(object capture, GameSession after)
+        {
+            var sources = capture as Dictionary<int, UndoSource>;
+            if (sources == null || ui == null || ui.effects == null || after == null) return;
+            var returning = new List<int>();
+            foreach (var pair in sources)
+            {
+                if (pair.Key >= after.Stickers.Count || after.Stickers[pair.Key].location != StickerLocation.Board || !ui.stickerViews.ContainsKey(pair.Key)) continue;
+                var source = pair.Value;
+                // A sheet that was completed and left the screen comes back with the rewind: start from its restored slot.
+                if (!source.known && source.category >= 0) source.known = SlotOf(source.category, source.slot, out source.position, out source.size);
+                if (source.known) returning.Add(pair.Key);
+            }
+            if (returning.Count == 0) return;
+            undoFlights++; IsBusy = true; transitionPending = true;
+            foreach (int i in returning) heldStickers.Add(i);
+            runner.Run(ReturnToBoard(returning, sources, after));
+        }
+        int undoFlights;
+        public bool UndoFlying => undoFlights > 0;
+        bool SlotOf(int category, int slot, out Vector3 position, out Vector2 size)
+        {
+            position = Vector3.zero; size = Vector2.zero; CategoryCardPresentation card;
+            if (!ui.categoryViews.TryGetValue(category, out card) || card == null || card.targets == null || slot < 0 || slot >= card.targets.Length || card.targets[slot] == null) return false;
+            var rect = card.targets[slot].rectTransform; position = rect.position; size = StickerPeelLayer.SizeInOverlay(rect, ui.effects); return true;
+        }
+        IEnumerator ReturnToBoard(List<int> stickers, Dictionary<int, UndoSource> sources, GameSession after)
+        {
+            var views = new List<StickerView>(); var ghosts = new List<UnityEngine.UI.Image>(); var labels = new List<RectTransform>();
+            var groups = new List<CanvasGroup>(); var addedGroups = new List<bool>(); var alphas = new List<float>();
+            foreach (int i in stickers)
+            {
+                StickerView view; if (!ui.stickerViews.TryGetValue(i, out view) || view == null) continue;
+                var d = after.Stickers[i].placement.definition; var source = sources[i];
+                var ghost = UIFactory.Panel("Undo sticker " + i, ui.effects, source.size, Vector2.zero, d.tint, d.ArtworkSprite);
+                StickerVisuals.Apply(ghost, d); ghost.raycastTarget = false; ghost.transform.position = source.position;
+                var text = d.showLabel ? UIFactory.Text("Label", ghost.transform, d.displayName, 25, source.size * .9f, Vector2.zero) : null;
+                // The real board sticker stays hidden until the flying copy reaches it.
+                var group = view.GetComponent<CanvasGroup>(); bool added = group == null; if (added) group = view.gameObject.AddComponent<CanvasGroup>();
+                views.Add(view); ghosts.Add(ghost); labels.Add(text != null ? text.rectTransform : null);
+                groups.Add(group); addedGroups.Add(added); alphas.Add(group.alpha); group.alpha = 0;
+            }
+            // Slightly slower than a forward flight (0.24 s) so the player can follow which move was taken back.
+            float duration = Mathf.Max(.32f, context.Balance.travelDuration), t = 0;
+            var starts = new List<Vector3>(); var startSizes = new List<Vector2>();
+            foreach (var g in ghosts) { starts.Add(g.transform.position); startSizes.Add(g.rectTransform.sizeDelta); }
+            while (t < duration)
+            {
+                // The rewind re-renders the board, so its first frame is long: cap the step so the flight does not skip ahead.
+                t += Mathf.Min(Time.unscaledDeltaTime, 1 / 30f); float f = context.Balance.easing.Evaluate(Mathf.Clamp01(t / duration));
+                for (int k = 0; k < ghosts.Count; k++)
+                {
+                    if (views[k] == null || ghosts[k] == null) continue;
+                    Vector3 end = views[k].transform.position; Vector2 endSize = StickerPeelLayer.SizeInOverlay(views[k].Rect, ui.effects);
+                    float rotation = Mathf.DeltaAngle(ui.effects.eulerAngles.z, views[k].Rect.eulerAngles.z);
+                    ghosts[k].transform.position = Vector3.Lerp(starts[k], end, f) + ui.effects.up * Mathf.Sin(f * Mathf.PI) * context.Balance.flightArc;
+                    ghosts[k].rectTransform.sizeDelta = Vector2.Lerp(startSizes[k], endSize, f);
+                    ghosts[k].rectTransform.localRotation = Quaternion.Euler(0, 0, Mathf.Lerp(0, rotation, f));
+                    ghosts[k].transform.localScale = Vector3.one * (1 + Mathf.Sin(f * Mathf.PI) * context.Balance.flightPop);
+                    if (labels[k] != null) labels[k].sizeDelta = ghosts[k].rectTransform.sizeDelta * .9f;
+                }
+                yield return null;
+            }
+            for (int k = 0; k < ghosts.Count; k++)
+            {
+                if (ghosts[k] != null) { ghosts[k].gameObject.SetActive(false); UnityEngine.Object.Destroy(ghosts[k].gameObject); }
+                if (groups[k] != null) { if (addedGroups[k]) UnityEngine.Object.Destroy(groups[k]); else groups[k].alpha = alphas[k]; }
+                if (views[k] != null) runner.Run(SettleBounce(views[k].transform));
+            }
+            if (ghosts.Count > 0) Feedback.Play(PuzzleEventKind.Buffered);
+            foreach (int i in stickers) heldStickers.Remove(i);
+            undoFlights--;
+            if (undoFlights == 0 && activePresentations == 0) { IsBusy = false; transitionPending = false; Phase = null; }
+        }
+        // Soft landing pop relative to the sticker's own scale (board stickers are not always at scale 1).
+        static IEnumerator SettleBounce(Transform target)
+        {
+            const float duration = .18f; float t = 0; Vector3 home = target.localScale;
+            while (t < duration && target != null)
+            {
+                t += Time.unscaledDeltaTime; float k = Mathf.Clamp01(t / duration);
+                target.localScale = home * (1 + .08f * Mathf.Sin(k * Mathf.PI));
+                yield return null;
+            }
+            if (target != null) target.localScale = home;
         }
         IEnumerator TransitionCard(CategoryCardPresentation card, bool entering)
         {

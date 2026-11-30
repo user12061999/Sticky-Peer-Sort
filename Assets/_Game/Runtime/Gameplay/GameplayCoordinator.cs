@@ -91,7 +91,15 @@ namespace StickyPeerSort
         }
         public void CancelPeel(int index) { if (peeling == index) peeling = -1; }
         public bool StickerAnimating(int index) { return presenter.HoldsSticker(index); }
-        public void Undo() { if (Open(0) && peeling < 0 && !presenter.IsBusy && boosters.Undo(Session, context.Balance)) { screen.HideModal(); screen.Render(); } }
+        // Partner 26/11 (round 4): the undone sticker flies back from its sheet or holding slot to its board spot.
+        public void Undo()
+        {
+            if (!Open(0) || peeling >= 0 || presenter.IsBusy) return;
+            var flights = presenter as IUndoPresenter; var capture = flights != null ? flights.CaptureUndo(Session) : null;
+            if (!boosters.Undo(Session, context.Balance)) return;
+            screen.HideModal(); screen.Render();
+            if (flights != null) flights.PlayUndo(capture, Session);
+        }
         public void Extra() { if (Open(2) && peeling < 0 && !presenter.IsBusy && boosters.Extra(Session, context.Balance)) screen.Render(); }
         public void Hint()
         {

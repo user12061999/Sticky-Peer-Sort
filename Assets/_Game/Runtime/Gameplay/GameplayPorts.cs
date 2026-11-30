@@ -55,6 +55,14 @@ namespace StickyPeerSort
         // A sticker whose unlock/reveal is still animating keeps its old look, so it cannot be grabbed yet.
         bool HoldsSticker(int index);
     }
+    // Optional presenter feature (kept off IMovePresenter so test doubles stay valid): Undo flies the returning stickers home.
+    public interface IUndoPresenter
+    {
+        // Called before the session is rewound: remembers where each off-board sticker is drawn now.
+        object CaptureUndo(GameSession before);
+        // Called after the rewound board was rendered: stickers back on the board fly there from the captured spot.
+        void PlayUndo(object capture, GameSession after);
+    }
     public interface ICoroutineRunner { void Run(IEnumerator routine); void CancelAll(); }
     public sealed class GameplayContext : IGameplayReadModel
     {
