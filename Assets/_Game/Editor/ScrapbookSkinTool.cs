@@ -13,7 +13,7 @@ namespace StickyPeerSort.Editor
     public static class ScrapbookSkinTool
     {
         const string Art = "Assets/_Game/Art/GUI_Scrapbook/";
-        const string ScenePath = "Assets/_Game/Scenes/StickerCategoryPrototype.unity";
+        const string ScenePath = "Assets/_Game/Scenes/Game.unity";
         const string ThemePath = "Assets/_Game/ReferenceStyle/ReferenceTheme.asset";
         const string SilhouetteMaterialPath = Art + "UISilhouette.mat";
         static readonly Color Ink = new Color32(0x16, 0x22, 0x41, 255);

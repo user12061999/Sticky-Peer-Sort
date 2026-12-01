@@ -235,7 +235,7 @@ namespace StickyPeerSort.Editor
             AssetDatabase.Refresh();
 
             // 5. Update scene GameController
-            string scenePath = Root + "/Scenes/StickerCategoryPrototype.unity";
+            string scenePath = Root + "/Scenes/Game.unity";
             var activeScene = EditorSceneManager.GetActiveScene();
             if (activeScene.path != scenePath)
             {

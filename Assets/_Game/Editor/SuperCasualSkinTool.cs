@@ -12,7 +12,7 @@ namespace StickyPeerSort.Editor
     public static class SuperCasualSkinTool
     {
         const string Pack = "Assets/Layer Lab/GUI Pro-SuperCasual/ResourcesData/Sprites/Components/";
-        const string ScenePath = "Assets/_Game/Scenes/StickerCategoryPrototype.unity";
+        const string ScenePath = "Assets/_Game/Scenes/Game.unity";
         const string Prefabs = "Assets/_Game/ReferenceStyle/Prefabs/";
         const string ThemePath = "Assets/_Game/ReferenceStyle/ReferenceTheme.asset";
         static readonly List<Image> skinned = new List<Image>();

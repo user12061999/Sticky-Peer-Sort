@@ -14,7 +14,7 @@ namespace StickyPeerSort.Editor
     public static class PrototypeBootstrapTool
     {
         public const string Root = "Assets/_Game";
-        public const string ScenePath = Root + "/Scenes/StickerCategoryPrototype.unity";
+        public const string ScenePath = Root + "/Scenes/Game.unity";
         static readonly Color Cream = new Color(.99f, .96f, .89f);
 
         [MenuItem("Tools/Sticker Category Game/Build Prototype")]

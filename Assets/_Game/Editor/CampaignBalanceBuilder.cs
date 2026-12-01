@@ -107,7 +107,7 @@ namespace StickyPeerSort.Editor
                     EditorSceneManager.MarkSceneDirty(controller.gameObject.scene);
                 }
                 // Patch only the serialized level list in the other gameplay scene.
-                foreach (string scene in new[] { "Assets/_Game/Scenes/SampleStickerLevel.unity", "Assets/_Game/Scenes/StickerCategoryPrototype.unity" })
+                foreach (string scene in new[] { "Assets/_Game/Scenes/SampleStickerLevel.unity", "Assets/_Game/Scenes/Game.unity" })
                 {
                     string text = File.ReadAllText(scene);
                     string list = "  levels:\n" + string.Concat(assets.Select(a => "  - {fileID: 11400000, guid: " + AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(a)) + ", type: 2}\n"));
