@@ -42,7 +42,13 @@ namespace StickyPeerSort
         void UpdateToggle(GameplayUI ui) { ui.sound.GetComponentInChildren<TextMeshProUGUI>().text = Muted ? "SOUND: OFF" : "SOUND: ON"; }
         public void SetMuted(bool value)
         {
-            Muted = value; PlayerPrefs.SetInt(MutedKey, value ? 1 : 0); PlayerPrefs.Save();
+            PlayerPrefs.SetInt(MutedKey, value ? 1 : 0); PlayerPrefs.Save();
+            ApplyMuted(value);
+        }
+        // Session-only mute state (ad capture forces sound on without changing the player's saved preference).
+        public void ApplyMuted(bool value)
+        {
+            Muted = value;
             if (value)
             {
                 foreach (var voice in voices) if (voice != null) voice.Stop();

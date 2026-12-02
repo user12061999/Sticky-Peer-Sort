@@ -36,14 +36,17 @@ namespace StickyPeerSort
         void Start()
         {
             Application.targetFrameRate = 60; Application.runInBackground = true; Screen.orientation = ScreenOrientation.Portrait;
+            if (CaptureMode) progressKey = "ad_capture";   // ad scenes never touch the player's save
             Save = new SaveService(balance.startingBoosters, progressKey);
-            if (Application.isEditor)
+            if (Application.isEditor && !CaptureMode)
             {
                 Save.ResetTutorial(TutorialLesson.Peel);
             }
             context = new GameplayContext(Save.Data, balance);
             var audio = GetComponent<GameAudioFeedback>() ?? gameObject.AddComponent<GameAudioFeedback>();
             audio.Initialize(audioConfig, ui); ui.AudioFeedback = audio;
+            if (CaptureMode && audio.Muted) audio.ApplyMuted(false);   // ad footage always has sound
+            audioForCapture = audio;
             if (feedback is SilentFeedback) feedback = audio;
             var celebration = GetComponent<GameCelebration>() ?? gameObject.AddComponent<GameCelebration>();
             celebration.Initialize(ui); ui.Celebration = celebration;
@@ -54,6 +57,7 @@ namespace StickyPeerSort
             gameplay = new GameplayCoordinator(context, new LevelRepository(levels), new GameSessionFactory(), Save, boosters, presentation, ui);
             ui.Initialize(context, gameplay); ui.BindCommands(gameplay);
             presentation.EventFinished += ForwardPresentationEvent;
+            if (CaptureMode) { ReloadCaptureLevel(); return; }   // ad footage: fixed level, no tutorial/tips/booster popups
             gameplay.LoadDisplayLevel(Save.Data.currentLevel);   // spec: save level progress; a board in progress is not saved
             var tutorial = GetComponent<GameTutorialGuide>();
             if (tutorial == null) tutorial = gameObject.AddComponent<GameTutorialGuide>();
@@ -61,6 +65,18 @@ namespace StickyPeerSort
             var tips = GetComponent<GameTipsGuide>();
             if (tips == null) tips = gameObject.AddComponent<GameTipsGuide>();
             tips.Initialize(this, Save);
+        }
+        // ---------- ad capture (set by AdCaptureRig before Start; never on in the shipped Game scene) ----------
+        public bool CaptureMode { get; set; }
+        public int CaptureLevel { get; set; } = 1;
+        GameAudioFeedback audioForCapture;
+        public bool SoundMuted => audioForCapture != null && audioForCapture.Muted;
+        // Loads the capture level from scratch; boosters due by then are granted silently so no "NEW BOOSTER" popup covers the board.
+        public void ReloadCaptureLevel()
+        {
+            int level = Mathf.Max(1, CaptureLevel);
+            for (int b; (b = BoosterUnlocks.Pending(balance, Save.Data, level)) >= 0;) BoosterUnlocks.Grant(balance, Save.Data, b);
+            gameplay.LoadDisplayLevel(level);
         }
         void ForwardPresentationEvent(PuzzleEvent e) { PresentationEventFinished?.Invoke(e); }
         public void LoadLevel(int index) { gameplay.LoadLevel(index); }
