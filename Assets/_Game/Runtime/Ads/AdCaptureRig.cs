@@ -58,6 +58,11 @@ namespace StickyPeerSort
         [Min(0)] public float endCardDelaySeconds = 1;
         float endCardAt = -1;   // game time the end card is due, -1 = not scheduled
 
+        // For ad-only gameplay on the same object (AdBookFill): R was pressed / end the take with the shared end card.
+        public event System.Action Replayed;
+        public bool EndCardShowing => endCard != null && endCard.IsShowing;
+        public void RequestEndCard() { if (!EndCardShowing && endCardAt < 0) endCardAt = Time.time + endCardDelaySeconds; }
+
         void Awake()
         {
             controller = FindAnyObjectByType<GameController>();
@@ -136,6 +141,7 @@ namespace StickyPeerSort
                 if (endCard != null) endCard.Hide();
                 endCardAt = -1;
                 controller.CaptureLevel = level; controller.ReloadCaptureLevel();
+                Replayed?.Invoke();
             }
             if (Input.GetKeyDown(KeyCode.Q))
             {
