@@ -40,6 +40,12 @@ namespace StickyPeerSort
         public Vector2 fingertip = new Vector2(.22f, .82f);
         public Color rippleColor = new Color(1, 1, 1, .85f);
 
+        [Header("Book complete burst (ad only)")]
+        [Tooltip("Size of the burst when a sticker book is completed, x the game's size. 1 = as in the game.")]
+        [Range(1, 4)] public float bookBurstSize = 2.2f;
+        [Tooltip("Playback speed of that burst. Above 1 = a quicker pop.")]
+        [Range(.5f, 3)] public float bookBurstSpeed = 1.4f;
+
         GameController controller;
         GameplayUI ui;
         RectTransform layout, canvasRect, hand, ripple;
@@ -159,7 +165,10 @@ namespace StickyPeerSort
             if (Input.GetKeyDown(KeyCode.F)) showFinger = !showFinger;
             if (Input.GetKeyDown(KeyCode.A)) LogAudio("A key");
             if (hand != null) UpdateFinger();
+            if (vfx == null) vfx = controller.GetComponent<ImportedVfxPlayer>();   // added by GameCelebration in Start
+            if (vfx != null) { vfx.collectionSizeMultiplier = bookBurstSize; vfx.collectionSpeedMultiplier = bookBurstSpeed; }   // live-tweakable
         }
+        ImportedVfxPlayer vfx;
 
         void LateUpdate()
         {

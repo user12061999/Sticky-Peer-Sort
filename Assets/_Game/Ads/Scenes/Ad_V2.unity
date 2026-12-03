@@ -15025,7 +15025,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f89789b8d11f4d7dbac5493374c1fbde, type: 3}
   m_Name: 
   m_EditorClassIdentifier: StickyPeerSort.Runtime::StickyPeerSort.AdCaptureRig
-  level: 1
+  level: 2
   hideHud: 1
   hideBoosters: 1
   hideHoldingSlots: 0
@@ -15038,6 +15038,7 @@ MonoBehaviour:
   fingertip: {x: 0.22, y: 0.82}
   rippleColor: {r: 1, g: 1, b: 1, a: 0.85}
   endCardPrefab: {fileID: 8184326637382649636, guid: 591c2f1be5c18814ba1d97a14aba1a19, type: 3}
+  endCardDelaySeconds: 1
 --- !u!1 &1716649585
 GameObject:
   m_ObjectHideFlags: 0

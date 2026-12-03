@@ -15037,7 +15037,10 @@ MonoBehaviour:
   fingerSize: 230
   fingertip: {x: 0.22, y: 0.82}
   rippleColor: {r: 1, g: 1, b: 1, a: 0.85}
+  bookBurstSize: 2.2
+  bookBurstSpeed: 1.4
   endCardPrefab: {fileID: 8184326637382649636, guid: 591c2f1be5c18814ba1d97a14aba1a19, type: 3}
+  endCardDelaySeconds: 0.5
 --- !u!1 &1716649585
 GameObject:
   m_ObjectHideFlags: 0

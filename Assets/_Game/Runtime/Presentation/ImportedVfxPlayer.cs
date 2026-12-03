@@ -16,6 +16,8 @@ namespace StickyPeerSort
         GameVfxConfig config;
         RectTransform layer;
         Camera bakeCamera;
+        // Ad capture only (AdCaptureRig): book-complete burst bigger and faster on video. 1 = the game's own look.
+        public float collectionSizeMultiplier = 1, collectionSpeedMultiplier = 1;
         public void Initialize(RectTransform parent)
         {
             layer = parent; config = Resources.Load<GameVfxConfig>("StickerVfx");
@@ -27,10 +29,10 @@ namespace StickyPeerSort
             bakeCamera.enabled = false; bakeCamera.orthographic = true; bakeCamera.cullingMask = 0;
         }
         public bool Land(Vector3 position) => config != null && Play(config.landing, position, config.landingScale);
-        public bool Collection(Vector3 position) => config != null && Play(config.collection, position, config.collectionScale);
+        public bool Collection(Vector3 position) => config != null && Play(config.collection, position, config.collectionScale * collectionSizeMultiplier, collectionSpeedMultiplier);
         public bool Reveal(Vector3 position) => config != null && Play(config.reveal, position, config.revealScale);
         public bool Win(Vector3 position) => config != null && Play(config.win, position, config.winScale);
-        bool Play(GameObject prefab, Vector3 position, float scale)
+        bool Play(GameObject prefab, Vector3 position, float scale, float speed = 1)
         {
             if (prefab == null || layer == null || bakeCamera == null) return false;
             while (active.Count >= Mathf.Max(1, config.maxConcurrentEffects)) Remove(0);
@@ -46,6 +48,7 @@ namespace StickyPeerSort
             {
                 var main = particle.main; main.useUnscaledTime = true; main.loop = false; main.stopAction = ParticleSystemStopAction.None;
                 main.cullingMode = ParticleSystemCullingMode.AlwaysSimulate;
+                if (speed != 1) main.simulationSpeed *= speed;
                 var renderer = particle.GetComponent<ParticleSystemRenderer>();
                 if (renderer == null) continue;
                 var child = UIFactory.Rect(particle.name, graphic, Vector2.zero, Vector2.zero);
