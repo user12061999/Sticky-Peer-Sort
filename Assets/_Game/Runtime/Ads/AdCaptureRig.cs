@@ -67,6 +67,10 @@ namespace StickyPeerSort
         // For ad-only gameplay on the same object (AdBookFill): R was pressed / end the take with the shared end card.
         public event System.Action Replayed;
         public bool EndCardShowing => endCard != null && endCard.IsShowing;
+        // Auto play (AdDragDrop): while scripted, the finger follows this screen point and press instead of the mouse.
+        [System.NonSerialized] public bool pointerScripted, scriptedDown;
+        [System.NonSerialized] public Vector2 scriptedPointer;
+        bool fingerWasDown;
         public void RequestEndCard() { if (!EndCardShowing && endCardAt < 0) endCardAt = Time.time + endCardDelaySeconds; }
 
         void Awake()
@@ -164,7 +168,6 @@ namespace StickyPeerSort
             }
             if (Input.GetKeyDown(KeyCode.F)) showFinger = !showFinger;
             if (Input.GetKeyDown(KeyCode.A)) LogAudio("A key");
-            if (hand != null) UpdateFinger();
             if (vfx == null) vfx = controller.GetComponent<ImportedVfxPlayer>();   // added by GameCelebration in Start
             if (vfx != null) { vfx.collectionSizeMultiplier = bookBurstSize; vfx.collectionSpeedMultiplier = bookBurstSpeed; }   // live-tweakable
         }
@@ -176,6 +179,7 @@ namespace StickyPeerSort
             if (ui != null && ui.instruction != null) ui.instruction.enabled = false;   // toasts / hints are standard GUI too
             SkipLevelClearPopup();
             Frame();
+            if (hand != null) UpdateFinger();   // late, so a scripted pointer set this frame is drawn this frame
         }
 
         // The game's "COLLECTION COMPLETE!" popup opens once the last sticker has landed. It is closed before it is drawn,
@@ -239,10 +243,11 @@ namespace StickyPeerSort
             hand.gameObject.SetActive(showFinger); ripple.gameObject.SetActive(showFinger);
             if (!showFinger) return;
             var cam = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
-            RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)hand.parent, Input.mousePosition, cam, out var point);
+            RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)hand.parent, pointerScripted ? (Vector3)scriptedPointer : Input.mousePosition, cam, out var point);
             hand.anchoredPosition = point;
-            bool down = Input.GetMouseButton(0);
-            if (Input.GetMouseButtonDown(0)) { rippleTime = 0; ripple.anchoredPosition = point; }
+            bool down = pointerScripted ? scriptedDown : Input.GetMouseButton(0);
+            if (down && !fingerWasDown) { rippleTime = 0; ripple.anchoredPosition = point; }
+            fingerWasDown = down;
             press = Mathf.MoveTowards(press, down ? 1 : 0, Time.unscaledDeltaTime / .08f);
             hand.localScale = Vector3.one * Mathf.Lerp(1, .88f, press);
             hand.localRotation = Quaternion.Euler(0, 0, Mathf.Lerp(0, 6, press));

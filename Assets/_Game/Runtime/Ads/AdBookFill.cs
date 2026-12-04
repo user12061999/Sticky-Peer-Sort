@@ -136,6 +136,9 @@ namespace StickyPeerSort
 
         // ---------- books ----------
         const float HeaderHeight = 98, PillHeight = 68;
+        // Card corners: the sheet's rounded corner stays tight and the header sits far enough in that its own rounded
+        // corners never cross the cream rim (higher multiplier = smaller corner radius).
+        internal const float RimCorner = 1.5f, SheetCorner = 1.6f, HeaderInset = 22;
         Vector2 CellSize(Book data)
         {
             int rows = Mathf.Max(1, Mathf.CeilToInt((float)data.stickers.Length / bookColumns));
@@ -146,14 +149,14 @@ namespace StickyPeerSort
         {
             var data = books[index]; var tint = theme.HasHeaderPalette ? theme.HeaderTintAt(index) : theme.accent;
             var page = new Page { book = index, x = x }; pages.Add(page);
-            var rim = Sliced(UIFactory.Panel("Book " + data.title, pagesLayer, cardSize, new Vector2(x, cardY), theme.scrapbookRim, theme.sheetBase), 1.05f);
+            var rim = Sliced(UIFactory.Panel("Book " + data.title, pagesLayer, cardSize, new Vector2(x, cardY), theme.scrapbookRim, theme.sheetBase), RimCorner);
             SoftShadow(rim, 13, .18f);
             var root = page.rect = rim.rectTransform;
-            Sliced(UIFactory.Panel("Sheet", root, cardSize - new Vector2(14, 14), Vector2.zero, Color.white, theme.sheetBase), 1.1f);
-            float headerY = cardSize.y * .5f - HeaderHeight * .5f - 16, pillY = -cardSize.y * .5f + PillHeight * .5f + 18;
-            var header = Sliced(UIFactory.Panel("Header", root, new Vector2(cardSize.x - 32, HeaderHeight), new Vector2(0, headerY), tint, theme.headerBase), 1.33f * 95 / HeaderHeight);
+            Sliced(UIFactory.Panel("Sheet", root, cardSize - new Vector2(14, 14), Vector2.zero, Color.white, theme.sheetBase), SheetCorner);
+            float headerY = cardSize.y * .5f - HeaderHeight * .5f - HeaderInset, pillY = -cardSize.y * .5f + PillHeight * .5f + 18;
+            var header = Sliced(UIFactory.Panel("Header", root, new Vector2(cardSize.x - 2 * HeaderInset, HeaderHeight), new Vector2(0, headerY), tint, theme.headerBase), 1.33f * 95 / HeaderHeight);
             SoftShadow(header, 6, .22f);
-            var title = UIFactory.Text("Title", root, data.title, 64, new Vector2(cardSize.x - 40, HeaderHeight), new Vector2(0, headerY), Color.white);
+            var title = UIFactory.Text("Title", root, data.title, 64, new Vector2(cardSize.x - 2 * HeaderInset, HeaderHeight), new Vector2(0, headerY), Color.white);
             theme.Type(title, false, 64, Color.white, 40, underlay: true, margin: 20);
             var pill = Sliced(UIFactory.Panel("Count pill", root, new Vector2(220, PillHeight), new Vector2(0, pillY), theme.scrapbookPill, theme.pillBase), 2.6f * 66 / PillHeight);
             SoftShadow(pill, 5, .2f);
@@ -182,7 +185,7 @@ namespace StickyPeerSort
         Page OpenPage(int book) { foreach (var p in pages) if (p.book == book && p.open) return p; return null; }
 
         // Artwork centred in its parent by what is really drawn (transparent margins left out), fitted into `bounds`.
-        static Image Artwork(Transform parent, StickerDefinition def, Vector2 bounds)
+        internal static Image Artwork(Transform parent, StickerDefinition def, Vector2 bounds)
         {
             var source = def.SourceRect; var uv = def.ArtUVRect;
             float fit = Mathf.Min(bounds.x / Mathf.Max(1, source.width * uv.width), bounds.y / Mathf.Max(1, source.height * uv.height));
@@ -420,14 +423,14 @@ namespace StickyPeerSort
             if (target != null) target.localScale = Vector3.one;
         }
 
-        static IEnumerator Wait(float seconds) { for (float t = 0; t < seconds; t += Time.deltaTime) yield return null; }
+        internal static IEnumerator Wait(float seconds) { for (float t = 0; t < seconds; t += Time.deltaTime) yield return null; }
 
         void Play(PuzzleEventKind kind) { if (ui.AudioFeedback != null) ui.AudioFeedback.Play(kind); }
 
-        static Image Sliced(Image image, float multiplier)
+        internal static Image Sliced(Image image, float multiplier)
         { image.type = Image.Type.Sliced; image.fillCenter = true; image.pixelsPerUnitMultiplier = multiplier; return image; }
 
-        static void SoftShadow(Graphic graphic, float distance, float alpha)
+        internal static void SoftShadow(Graphic graphic, float distance, float alpha)
         {
             var near = graphic.gameObject.AddComponent<Shadow>(); near.effectColor = new Color(.24f, .32f, .42f, alpha); near.effectDistance = new Vector2(0, -distance * .45f);
             var far = graphic.gameObject.AddComponent<Shadow>(); far.effectColor = new Color(.24f, .32f, .42f, alpha * .55f); far.effectDistance = new Vector2(0, -distance);
